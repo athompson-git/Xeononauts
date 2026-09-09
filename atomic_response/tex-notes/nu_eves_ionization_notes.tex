@@ -1,0 +1,575 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{bm}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=blue!55!black,
+            urlcolor=blue!55!black]{hyperref}
+
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\ee}{\mathrm{e}}
+\newcommand{\keV}{\,\mathrm{keV}}
+\newcommand{\eV}{\,\mathrm{eV}}
+\newcommand{\qv}{\bm{q}}
+\newcommand{\kv}{\bm{k}}
+\newcommand{\xv}{\bm{x}}
+\newcommand{\Wone}{W_1}
+\newcommand{\fion}{f^{n\ell}_{\rm ion}}
+
+\title{\bf Neutrino--electron elastic scattering off bound xenon electrons\\
+\large Atomic response functions and the ionization form factor}
+\author{Xenonauts note}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+These notes document the calculation implemented in
+\texttt{atomic\_response/nu\_eves\_ionization.py}: the Standard Model (SM)
+neutrino--electron elastic scattering cross section on a xenon \emph{atom}, with the
+many-body atomic physics carried by the DarkART/DarkARC atomic response function
+$\Wone(k',q)$. The point of the exercise is that for reactor and solar neutrinos
+($E_\nu \sim 100\,\mathrm{keV}$) the interesting electron recoils are sub-keV, which is
+squarely in the atomic regime: the free-electron approximation (FEA), which treats the
+target as $Z=54$ electrons at rest, is then not obviously reliable. We write the
+ionization cross section in a form in which \emph{all} of the particle physics sits in a
+pluggable free cross section $\dd\sigma_{\rm free}/\dd q$, so that non-standard
+interactions can be explored without touching the atomic machinery.
+\end{abstract}
+
+\section{Why the free-electron approximation is not automatic}
+
+A neutrino scattering off a \emph{free} electron at rest has only one independent
+kinematic variable: fixing the electron recoil $T_e$ fixes the momentum transfer,
+\begin{equation}
+  q^2 = 2 m_e T_e \qquad \text{(non-relativistic)} ,
+  \label{eq:freekin}
+\end{equation}
+and the maximum recoil is $T_e^{\max} = 2E_\nu^2/(m_e + 2E_\nu)$.
+
+An electron \emph{bound} in an atom behaves differently in two ways. First, the atom can
+absorb momentum, so the energy transfer $\omega$ and the momentum transfer $q$ become
+\emph{independent}; Eq.~\eqref{eq:freekin} no longer holds. Second, part of the energy
+transfer is spent liberating the electron, so the ejected electron carries only
+\begin{equation}
+  T_e = \omega - |E_B^{n\ell}| ,
+  \label{eq:omega}
+\end{equation}
+where $E_B^{n\ell}$ is the binding energy of the orbital that was ionized. The relevant
+comparison is between the momentum transfer and the characteristic bound-state momentum
+$Z_{\rm eff}\,\alpha m_e$, which for xenon runs from $\sim 18\keV$ (5p) up to
+$\sim 185\keV$ (1s). For sub-keV recoils, $q\sim\sqrt{2m_eT_e} \lesssim 30\keV$, and
+these scales overlap.
+
+\section{Kinematics of ionization}
+
+Treat the neutrino as massless. It enters with $|\bm p| = E_\nu$ and leaves with
+$|\bm p\,'| = E_\nu - \omega$, so
+\begin{equation}
+  q^2 = E_\nu^2 + (E_\nu-\omega)^2 - 2E_\nu(E_\nu-\omega)\cos\theta ,
+\end{equation}
+which for $\cos\theta = \pm 1$ gives the full range of momentum transfers available at a
+given energy transfer,
+\begin{equation}
+  \boxed{\;q_{\min} = \omega , \qquad q_{\max} = 2E_\nu - \omega \;}
+  \label{eq:qlimits}
+\end{equation}
+together with the requirement $\omega < E_\nu$. Equation~\eqref{eq:qlimits} is what
+replaces Eq.~\eqref{eq:freekin}: at fixed $T_e$ we must now integrate over $q$.
+
+\section{Factorization: particle physics $\times$ atomic response}
+
+Because the SM neutral- and charged-current amplitudes for $\nu e$ scattering depend (at
+leading order in the non-relativistic expansion of the electron states) only on the
+momentum transfer, $\mathcal M = \mathcal M(q)$, the atomic and particle physics
+factorize. The ionization cross section per orbital is then
+\begin{equation}
+  \boxed{\;
+  \frac{\dd\sigma^{n\ell}_{\rm ion}}{\dd T_e}
+  = \frac{1}{4 T_e}\int_{q_{\min}}^{q_{\max}}\!\dd q \;
+    \frac{\dd\sigma_{\rm free}}{\dd q}(q; E_\nu)\;
+    \Wone^{n\ell}(k', q) ,
+  \qquad k' = \sqrt{2m_e T_e} \; }
+  \label{eq:master}
+\end{equation}
+equivalently $\dd\sigma/\dd\ln T_e = \tfrac14\int \dd q\,(\dd\sigma_{\rm free}/\dd q)\Wone$.
+This is Eq.~(3.2) of Dutta \textit{et al.}~\cite{Dutta2022} and follows from Eqs.~(30)--(35)
+of Catena \textit{et al.}~\cite{Catena2020}. The factor $1/4$ is not free: it compensates
+the factor $4$ built into the standard normalization of $\Wone$ (Sec.~\ref{sec:ff}), and
+we verify it independently in Sec.~\ref{sec:validation}.
+
+Here $\dd\sigma_{\rm free}/\dd q$ is the cross section for a free electron at rest,
+re-expressed in the momentum transfer using Eq.~\eqref{eq:freekin},
+\begin{equation}
+  \frac{\dd\sigma_{\rm free}}{\dd q} = \frac{q}{m_e}\,
+  \frac{\dd\sigma_{\rm free}}{\dd T}\bigg|_{T = q^2/2m_e} ,
+\end{equation}
+and it is taken to vanish above the free kinematic endpoint. \emph{Every} model
+dependence lives in this one function.
+
+The total is the incoherent sum over occupied orbitals,
+$\dd\sigma_{\rm ion}/\dd T_e = \sum_{n\ell} \dd\sigma^{n\ell}_{\rm ion}/\dd T_e$, and each
+orbital carries its own threshold through $\omega = |E_B^{n\ell}| + T_e < E_\nu$.
+
+\section{The ionization form factor}
+\label{sec:ff}
+
+\subsection{Definition and quantum numbers}
+
+The atomic ingredient is the overlap of the initial and final electron wavefunctions
+through the transition operator $\ee^{i\qv\cdot\xv}$,
+\begin{equation}
+  f_{1\to2}(\qv) = \int \dd^3x \; \psi^{*}_{2}(\xv)\, \ee^{i\qv\cdot\xv} \psi_{1}(\xv) .
+  \label{eq:f12}
+\end{equation}
+The two states are labelled as follows.
+
+\begin{itemize}
+\item \textbf{Initial (bound) state} $\psi_1 = \psi_{n\ell m}(\xv) = R_{n\ell}(r)\,Y_\ell^m(\hat\xv)$:
+  principal quantum number $n$, orbital angular momentum $\ell$, magnetic quantum number
+  $m$. Each orbital holds $2(2\ell+1)$ electrons and has binding energy $E_B^{n\ell}$.
+\item \textbf{Final (continuum) state} $\psi_2 = \psi_{k'\ell'm'}(\xv) = R_{k'\ell'}(r)\,Y_{\ell'}^{m'}(\hat\xv)$:
+  the ejected electron is a \emph{positive-energy} scattering state of asymptotic momentum
+  $k' = \sqrt{2m_eT_e}$, with its own angular momentum $(\ell',m')$. It is a partial-wave
+  state, not a plane wave, because the outgoing electron still feels the residual ion.
+\item \textbf{Multipole index} $L$: expanding the transition operator,
+  \begin{equation}
+    \ee^{i\qv\cdot\xv} = 4\pi \sum_{L=0}^{\infty} i^L j_L(qr)
+      \sum_{M=-L}^{L} Y_L^{M*}(\hat\qv)\, Y_L^{M}(\hat\xv) ,
+  \end{equation}
+  introduces a third angular momentum $L$, the multipolarity of the momentum transfer.
+\end{itemize}
+
+Doing the angular integral in Eq.~\eqref{eq:f12} with the Gaunt formula gives three
+selection rules: $M = m - m'$, the triangle condition $|\ell-\ell'| \le L \le \ell+\ell'$,
+and parity, $\ell + \ell' + L$ even. Choosing $\hat\qv = \hat z$ forces $M=0$ and hence
+$m' = m$.
+
+\subsection{The first atomic response function}
+
+The observable quantity is $|f_{1\to2}|^2$ summed over the initial magnetic quantum
+numbers and over all final angular momenta, and multiplied by the final-state phase-space
+density. This defines the (dimensionless) \emph{ionization form factor}, which is the
+first of the four atomic response functions of Ref.~\cite{Catena2020}:
+\begin{equation}
+  \Wone^{n\ell}(k',q) \;\equiv\; \big|\fion(k',q)\big|^2
+  = \frac{4k'^3}{(2\pi)^3} \sum_{m=-\ell}^{\ell} \sum_{\ell'=0}^{\infty}
+    \sum_{m'=-\ell'}^{\ell'} \big|f_{1\to2}(\qv)\big|^2 .
+  \label{eq:W1def}
+\end{equation}
+The factor $4k'^3/(2\pi)^3$ is the continuum phase space per $\dd\ln T_e$ together with
+the spin degeneracy of the initial orbital; it is the reason for the compensating $1/4$ in
+Eq.~\eqref{eq:master}. Carrying out the $m$ and $m'$ sums with the orthogonality relation
+of the Wigner $3j$ symbols collapses Eq.~\eqref{eq:W1def} to a double sum of purely
+radial integrals,
+\begin{equation}
+  \boxed{\;
+  \Wone^{n\ell}(k',q) = \frac{4k'^3}{(2\pi)^3}
+  \sum_{\ell'=0}^{\ell'_{\max}} \; \sum_{L=|\ell-\ell'|}^{\ell+\ell'}
+  (2\ell+1)(2\ell'+1)(2L+1)
+  \begin{pmatrix} \ell & \ell' & L \\ 0 & 0 & 0 \end{pmatrix}^{2}
+  \big| I_1(k',q,\ell',L) \big|^2 \;}
+  \label{eq:W1}
+\end{equation}
+with the radial (spherical Bessel / Hankel) transform
+\begin{equation}
+  I_1(k',q,\ell',L) = \int_0^\infty \dd r\, r^2\, R_{k'\ell'}(r)\, R_{n\ell}(r)\, j_L(qr) .
+  \label{eq:I1}
+\end{equation}
+The $3j$ symbol with vanishing lower row enforces the parity rule automatically.
+
+\subsection{The radial wavefunctions}
+
+\paragraph{Bound state.} Roothaan--Hartree--Fock ground-state orbitals, expanded in
+Slater-type orbitals with the tabulated coefficients of Bunge \textit{et al.}~\cite{Bunge1993},
+\begin{equation}
+  R_{n\ell}(r) = a_0^{-3/2} \sum_j C_{j\ell n}\,
+  \frac{(2Z_{j\ell})^{n'_{j\ell}+1/2}}{\sqrt{(2n'_{j\ell})!}}
+  \left(\frac{r}{a_0}\right)^{n'_{j\ell}-1} \ee^{-Z_{j\ell} r/a_0} .
+\end{equation}
+
+\paragraph{Continuum state.} A positive-energy solution of the Schr\"odinger equation in a
+hydrogenic potential $-Z_{\rm eff}/r$, i.e.\ a regular Coulomb wave $F_{\ell'}$,
+\begin{equation}
+  R_{k'\ell'}(r) = \frac{4\pi}{k'r}\, F_{\ell'}(\eta, k'r) ,
+  \qquad \eta = -\frac{Z_{\rm eff}}{k' a_0} ,
+\end{equation}
+where the effective charge is fixed by reproducing the measured binding energy of the
+orbital that was ionized,
+\begin{equation}
+  Z^{n\ell}_{\rm eff} = n \sqrt{\frac{|E_B^{n\ell}|}{13.6\eV}} .
+\end{equation}
+The attractive Coulomb tail matters: it is what distinguishes ionization from a plane-wave
+(impulse) treatment at low $k'$.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{lccc}
+\toprule
+orbital & $|E_B|$ [eV] & $Z_{\rm eff}$ & occupancy $2(2\ell+1)$ \\
+\midrule
+1s & 33317.6 & 49.49 & 2 \\
+2s & 5152.2  & 38.92 & 2 \\
+2p & 4837.7  & 37.71 & 6 \\
+3s & 1093.2  & 26.89 & 2 \\
+3p & 958.4   & 25.18 & 6 \\
+3d & 710.7   & 21.68 & 10 \\
+4s & 213.8   & 15.86 & 2 \\
+4p & 163.5   & 13.87 & 6 \\
+4d & 75.6    & 9.43  & 10 \\
+5s & 25.7    & 6.87  & 2 \\
+5p & 12.4    & 4.78  & 6 \\
+\bottomrule
+\end{tabular}
+\caption{Xenon orbitals used in the sum over shells, from the RHF tables. The 5p value
+$12.4\eV$ and the 1s value $33.3\keV$ compare well with the measured first ionization
+potential ($12.13\eV$) and K edge ($34.56\keV$).}
+\label{tab:shells}
+\end{table}
+
+\subsection{Limiting behaviour and the sum rule}
+
+Two properties of $\Wone$ are worth stating because they are the practical handles on the
+calculation.
+
+\paragraph{Small $q$.} As $q\to0$ the operator $\ee^{i\qv\cdot\xv}\to 1$, and the overlap of
+two orthogonal atomic eigenstates vanishes. The leading term is the dipole, so
+\begin{equation}
+  \Wone^{n\ell}(k',q) \;\propto\; q^2 \qquad (q \to 0) ,
+  \label{eq:smallq}
+\end{equation}
+which is how the code extrapolates below the lowest tabulated $q = 1\keV$.
+
+\paragraph{Large $q$: the impulse sum rule.} If an electron responded exactly as if free
+and at rest, Eq.~\eqref{eq:master} would have to reproduce $\dd\sigma_{\rm free}/\dd T$.
+With $\dd\sigma_{\rm free}/\dd T$ approximately constant this requires
+$\int \dd q\, q\, \Wone = 4T_e m_e = 2k'^2$ per electron, i.e.
+\begin{equation}
+  S^{n\ell}(k') \;\equiv\; \frac{1}{2k'^2}\int \dd q\; q\, \Wone^{n\ell}(k',q)
+  \;\longrightarrow\; 2(2\ell+1) .
+  \label{eq:sumrule}
+\end{equation}
+This is an extremely useful diagnostic; it is implemented as
+\texttt{XeIonization.sum\_rule\_saturation} and used in Sec.~\ref{sec:validation}.
+
+\subsection{Why only the first response function?}
+
+Reference~\cite{Catena2020} identifies \emph{four} atomic responses,
+$\Wone,\dots,W_4$. The three new ones are sourced only by amplitudes that depend on the
+initial electron momentum $\kv$ (equivalently, on the transverse relative velocity
+$\bm v_{\rm el}^\perp$) in addition to $\qv$. Keeping only $\mathcal M = \mathcal M(q)$
+--- as is standard for the weak current and for scalar/vector mediator exchange ---
+therefore requires $\Wone$ alone. Velocity-dependent corrections would bring in
+$W_{2,3,4}$; this is the leading formal approximation of the present treatment.
+
+\section{The free cross sections}
+
+\paragraph{Standard Model.} With $g_v, g_a$ the effective vector and axial couplings,
+\begin{equation}
+  \frac{\dd\sigma_{\rm free}}{\dd T}
+  = \frac{G_F^2 m_e}{2\pi}\left[(g_v+g_a)^2 + (g_v-g_a)^2\left(1-\frac{T}{E_\nu}\right)^2
+    - (g_v^2 - g_a^2)\,\frac{m_e T}{E_\nu^2}\right] ,
+\end{equation}
+where $g_v = \tfrac12 + 2\sin^2\theta_W$, $g_a = +\tfrac12$ for $\nu_e$ (the charged-current
+diagram contributes), and $g_v = -\tfrac12 + 2\sin^2\theta_W$, $g_a=-\tfrac12$ for
+$\nu_{\mu,\tau}$. For antineutrinos $g_a \to -g_a$, which interchanges the two chiral
+terms. We use $\sin^2\theta_W = 0.23863$.
+
+\paragraph{Light mediators (illustrative).} Two non-standard cases are provided, in the
+form used by Ref.~\cite{Dutta2022}. A light scalar $\phi$ adds, with no SM interference,
+\begin{equation}
+  \Delta\frac{\dd\sigma}{\dd T} =
+  \frac{g_\nu^2 g_e^2\, T m_e^2}{4\pi E_\nu^2 \left(2Tm_e + m_\phi^2\right)^2} ,
+\end{equation}
+while a light vector $A'$ adds both an interference and a pure new-physics term,
+\begin{equation}
+  \Delta\frac{\dd\sigma}{\dd T} =
+  \frac{\sqrt{2}\, G_F m_e g_v g_\nu g_e}{\pi\left(2m_eT + m_{A'}^2\right)}
+  + \frac{m_e g_\nu^2 g_e^2}{2\pi\left(2m_eT + m_{A'}^2\right)^2} .
+\end{equation}
+Both grow at small $T$, which is exactly why low-threshold detectors are the interesting
+probe --- and exactly the regime where the atomic response cannot be ignored.
+
+\section{Implementation}
+
+\begin{itemize}
+\item \texttt{xe\_response.py} --- \texttt{XeResponse} wraps the tabulated
+  $\Wone(k',q)$ for each xenon orbital (and their sum, \texttt{"total"}). Two table sets
+  are supported through the \texttt{source} argument:
+  \begin{itemize}
+  \item \texttt{"darkarc"}: the original DarkARC tables, $100\times100$ on
+    $k'\in[0.1,1000]\keV$, $q\in[1,1000]\keV$, with the partial-wave sum of
+    Eq.~\eqref{eq:W1} truncated at the DarkARC default $\ell'_{\max}=7$;
+  \item \texttt{"darkart"} (default for the figures here): a fresh DarkART tabulation with
+    the \emph{adaptive} $\ell'$ convergence criterion, $100\times100$ on
+    $k'\in[0.1,378]\keV$ (i.e.\ $T_e$ up to $140\keV$), $q\in[1,1000]\keV$. The grid
+    ranges are parsed from the three \texttt{//} header lines DarkART writes, so a
+    re-tabulation on a different grid cannot silently mis-map the rows.
+  \end{itemize}
+  Interpolation is bilinear in $(\log k', \log q)$ on $\log \Wone$, since $\Wone$ spans
+  many orders of magnitude; below $q_{\min}$ the $q^2$ law of Eq.~\eqref{eq:smallq}
+  is used.
+\item \texttt{nu\_eves\_ionization.py} --- \texttt{FreeCrossSection} is the pluggable
+  particle-physics interface (subclasses \texttt{SMNuElectron},
+  \texttt{ScalarMediatorNSI}, \texttt{VectorMediatorNSI}, or
+  \texttt{CallableCrossSection} for an arbitrary $\dd\sigma/\dd T$).
+  \texttt{XeIonization} applies Eq.~\eqref{eq:master} orbital by orbital with the limits
+  \eqref{eq:qlimits}, using Simpson quadrature in $\ln q$. It also provides
+  $\dd\sigma/\dd\omega$ in the \emph{deposited} energy, the FEA references, and the sum-rule
+  diagnostic.
+\item \texttt{plot\_nu\_eves\_ionization.py} --- produces the two figures below.
+\end{itemize}
+Units are keV throughout; multiply by $(\hbar c)^2 = 3.894\times10^{-16}\,\mathrm{cm^2\,keV^2}$
+to convert $\mathrm{keV}^{-2}\to\mathrm{cm}^2$.
+
+\medskip\noindent
+\textit{Remark.} The pre-existing helper \texttt{XeResponse.QIntegrate} carries a prefactor
+$1/(8T)$ rather than the $1/(4T)$ of Eq.~\eqref{eq:master}, i.e.\ it is low by a factor of
+two. The deterministic replacement \texttt{QIntegrateGrid} uses $1/(4T)$; the sum-rule test
+of Sec.~\ref{sec:validation} settles the normalization unambiguously.
+
+\section{Results and validation}
+\label{sec:validation}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.78\textwidth]{../plots/nu_eves_dsigma_dTe_Xe_darkart.pdf}
+\caption{SM $\nu_e$--$e$ differential cross section on xenon as a function of the ejected
+electron kinetic energy $T_e$, for three neutrino energies. Solid: bound electrons via
+$\Wone$; dashed: free-electron approximation with all $Z=54$ electrons. The lower panel is
+the percentage difference of the bound calculation relative to the FEA. The curves stop at
+$T_e = 140\keV$, the top of the tabulated $k'$ grid.}
+\label{fig:main}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{../plots/nu_eves_validation_Xe_darkart.pdf}
+\caption{(a) Decomposition of $\dd\sigma/\dd T_e$ by principal shell at $E_\nu=400\keV$.
+(b) The same physics in the \emph{deposited} energy $\omega = |E_B|+T_e$, compared with the
+stepping free-electron approximation of Ref.~\cite{Hsieh2019}; the steps are the atomic
+ionization thresholds. (c) Percentage difference from the stepping FEA, overlaid with the
+deficit of the tabulated impulse sum rule, Eq.~\eqref{eq:sumrule}. The two curves coincide
+throughout, which is what identifies the residual difference as the physical
+bound--bound strength rather than a defect of Eq.~\eqref{eq:master}.}
+\label{fig:valid}
+\end{figure}
+
+\paragraph{Magnitude.} A single free electron gives
+$\dd\sigma/\dd T \simeq 1.04\times10^{-47}\,\mathrm{cm^2\,keV^{-1}}$ at
+$T \ll E_\nu$. The full atomic calculation returns
+$\simeq 4.9\times10^{-46}\,\mathrm{cm^2\,keV^{-1}}$ at $E_\nu = 200\keV$ and
+$T_e = 10\eV$, i.e.\ an effective $\simeq 47$ of the 54 electrons participate.
+
+\paragraph{Sum rule.} At $T_e = 50\eV$ ($k' = 7.1\keV$) the tabulated response saturates
+Eq.~\eqref{eq:sumrule} to $80\%$--$97\%$ orbital by orbital ($5.8/6$ for 5p, $9.4/10$ for
+4d, $1.6/2$ for 1s; $48.8$ of $54$ in total). The residual deficit is physical:
+bound--bound excitations are part of the completeness sum but are not part of the
+\emph{ionization} response. Had the prefactor in Eq.~\eqref{eq:master} been $1/(8T_e)$,
+every orbital would saturate at only half of that, a gross violation. This fixes the
+normalization.
+
+\paragraph{Comparison with the stepping FEA.} Reference~\cite{Hsieh2019} finds, from an
+\textit{ab initio} relativistic random-phase-approximation calculation, that for the
+\emph{weak} channel the stepping FEA
+\begin{equation}
+  \frac{\dd\sigma}{\dd\omega} \simeq
+  \sum_{i=1}^{Z}\theta(\omega - B_i) \frac{\dd\sigma_{\rm free}}{\dd T}\bigg|_{T=\omega}
+\end{equation}
+is a good approximation. Our result reproduces it to $4\%$--$7\%$ for
+$\omega \lesssim 500\eV$, and still to $11\%$ at $\omega=5\keV$
+(Fig.~\ref{fig:valid}b,c) --- a genuine, independent check of the whole chain:
+normalization, kinematics, and the orbital sum.
+
+\paragraph{The $\ell'$ truncation, and its removal.}
+\label{par:lprime}
+The figures in this note use a DarkART tabulation with the adaptive $\ell'$ convergence
+criterion. This matters a great deal. The original DarkARC tables truncate the sum in
+Eq.~\eqref{eq:W1} at $\ell'_{\max}=7$, whereas convergence requires
+$\ell'_{\max} \gtrsim k' r_{\rm orb}$, so orbitals with large radius fail first. With
+those tables the sum rule collapsed --- $S/N_e$ fell to $0.61$ at $\omega=1\keV$ and
+$0.44$ at $5\keV$, with 5p retaining only $0.2$ of its $6$ electrons at $k'=71\keV$ ---
+and our result fell correspondingly far below both the stepping FEA and the RRPA. The
+retabulation needed $\ell'$ up to $595$ for 5p, i.e.\ $\ell' \simeq 1.6\,k'[\keV]$,
+which is why the truncated tables lose so much: at $k'=71\keV$ the sum was being cut at
+$7$ instead of $\sim110$.
+
+With the converged tables the sum rule is restored to $0.96$ at low $\omega$ and $0.92$ at
+$5\keV$, and Fig.~\ref{fig:valid}c shows the difference from the stepping FEA now tracking
+the (physical, small) sum-rule deficit over the whole range.
+
+\medskip\noindent
+\textbf{Practical validity.} The calculation is quantitative from the ionization threshold
+up to $T_e \sim 50\keV$. Two limits remain. The tabulated $k'$ grid stops at $378\keV$,
+i.e.\ $T_e = 140\keV$, which is where the curves in Figs.~\ref{fig:main}
+and~\ref{fig:valid} end; extending it costs only a larger $\ell'$ array in DarkART.
+More fundamentally, the DarkART continuum states are \emph{non-relativistic} Coulomb waves
+and $\Wone$ is labelled by $T_e = k'^2/2m_e$, so above $T_e \sim 50\keV$
+($k'/m_e \gtrsim 0.45$) the formalism itself is degrading --- relativistically
+$k' = \sqrt{T_e^2 + 2m_eT_e}$, already $7\%$ larger at $T_e=140\keV$. This is precisely
+why Ref.~\cite{Chen2016} uses RRPA, for which $Z\alpha \simeq 0.4$ in xenon is not small.
+At those energies the electrons are in any case effectively free, so the stepping FEA is
+the more reliable estimate.
+
+\paragraph{Physics content of Fig.~\ref{fig:main}.} The bound calculation sits $10\%$--$13\%$
+below the FEA at $E_\nu = 862$--$200\keV$ for $T_e \lesssim 100\eV$, and $30\%$ below
+it at $E_\nu = 50\keV$. The $E_\nu$ dependence is itself an atomic effect: the ionization
+of a deeply bound orbital requires $\omega = |E_B| + T_e < E_\nu$, so a $50\keV$ neutrino
+simply cannot reach the $n\le2$ shells, and Eq.~\eqref{eq:qlimits} also restricts the
+$q$ range available to the inner shells. Figure~\ref{fig:valid}a makes the same point
+orbital by orbital: at small $T_e$ the $n=4$ and $n=5$ shells dominate, while the inner
+shells contribute a nearly flat pedestal reached only through large momentum transfer.
+
+\section{Comparison with an \textit{ab initio} RRPA calculation}
+\label{sec:rrpa}
+
+The stepping FEA is a useful but crude benchmark. A much sharper test is available:
+Chen, Chi, Liu \& Wu~\cite{Chen2016} computed exactly this process for xenon with the
+relativistic random-phase approximation (RRPA), an \textit{ab initio} many-body method
+benchmarked against xenon photoabsorption data at the few-percent level. Their Fig.~2
+gives the \emph{flux-averaged} cross section $\langle \dd\sigma/\dd T\rangle$ for solar
+$pp$ and $^7$Be neutrinos, in Mb/eV, against the deposited energy $T$, over
+$0.1\keV \le T \le 30\keV$.
+
+\subsection{Folding in the $pp$ neutrino spectrum}
+
+To compare we need the same flux average. The $pp$ reaction
+$p+p\to d+e^+ +\nu_e$ shares its energy release between the positron and the neutrino,
+so with the positron total energy $E_e = Q + m_e - E_\nu$ the neutrino spectrum takes the
+standard allowed $\beta$-decay form,
+\begin{equation}
+  \frac{\dd\phi_{pp}}{\dd E_\nu} = A\,(Q + m_e - E_\nu)
+  \left[(Q + m_e - E_\nu)^2 - m_e^2\right]^{1/2} E_\nu^2\, F ,
+  \label{eq:ppflux}
+\end{equation}
+with $Q = 420\keV$, Fermi function $F\simeq1$, and $A$ fixed by the integrated flux
+$\phi_{pp} = 5.98\times10^{10}\,\mathrm{cm^{-2}s^{-1}}$. This is Eq.~(7) of
+Ref.~\cite{Chen2016}; it is accurate to $1\%$ against explicit solar-model spectra above
+$\sim10\keV$. It is implemented as \texttt{PPNeutrinoFlux}, whose
+\texttt{flux\_average} method returns $\langle\,\cdot\,\rangle = \int \dd E_\nu\,
+p(E_\nu)\,(\cdot)$ with $p$ the \emph{normalized} spectrum. As a check, it gives
+$\langle E_\nu\rangle = 265.9\keV$ against the literature value $\simeq267\keV$.
+
+Note that in the bound case the $E_\nu$ integration starts at $E_\nu = \omega$: there is
+no requirement that $\omega$ lie below the free-electron endpoint $T_e^{\max}(E_\nu)$,
+because the atom can absorb the momentum mismatch.
+
+\subsection{Digitizing Fig.~2}
+
+The figure is embedded in the PDF as a $1200\times744$ bitmap, so
+\texttt{digitize\_chen\_fig2.py} extracts it and digitizes it by colour. The axis
+calibration is taken from the tick marks themselves --- seven major abscissa ticks
+($0.2$--$20\keV$, giving $394.69$ px/decade) and six ordinate ticks
+($1$--$6\times10^{-31}$ Mb/eV) --- and both fits have sub-pixel residuals, with the
+bottom frame landing on $0.019\times10^{-31}$ where it should land on zero. In each pixel
+column we take the lowest resolved curve, which is the $pp$ RRPA curve everywhere it is
+separated; below $\sim1\keV$ the three neutrino sources are degenerate to within the line
+width, as the paper itself notes. We also recover the black \emph{dashed} curve (their
+stepping FEA) wherever two black clusters are resolved, and use it as a cross-check.
+
+\subsection{Three levels of validation}
+
+\begin{enumerate}
+\item \textbf{The flux and the free cross section.} Our analytic stepping FEA, flux
+  averaged over Eq.~\eqref{eq:ppflux} and using their own relativistic subshell edges
+  (Table~I of Ref.~\cite{Chen2016}, coded as \texttt{XRAY\_EDGES\_XE}), reproduces their
+  digitized dashed curve with a mean deviation of $+0.11\%$ over 387 pixel columns.
+  Reaching that required one substantive observation: our default low-energy effective
+  $\sin^2\theta_W = 0.23863$ sits a uniform $2.5\%$ high, and the offset is removed
+  exactly by $\sin^2\theta_W = 0.2312$ (the $\overline{\rm MS}$ value at $M_Z$), which we
+  therefore adopt for this comparison so that it isolates the atomic physics.
+\item \textbf{The digitization, absolutely.} Their Table~II quotes solar-$pp$ event rates
+  for a 1 ton-yr xenon exposure over $2$--$30\keV$. Folding in the MSW-LMA survival
+  probability $P_{ee} = 0.553$ and both flavours, we obtain $80.5$ events for the
+  unstepped free-electron model against their $80.7$ ($-0.2\%$), and $58.9$ events using
+  our digitized RRPA suppression against their $57.8$ ($+1.9\%$), i.e.\ an atomic
+  suppression of $-26.9\%$ against their quoted $-28\%$.
+\item \textbf{The $W_1$ calculation itself.} This is the point of the exercise, and the
+  answer is in Fig.~\ref{fig:rrpa}.
+\end{enumerate}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.80\textwidth]{../plots/nu_eves_chen_rrpa_comparison_darkart.pdf}
+\caption{Flux-averaged xenon ionization cross section for solar $pp$ neutrinos, on the
+axes of Fig.~2 of Ref.~\cite{Chen2016}. Black: their RRPA result, digitized (dots below
+$250\eV$ are the points they leave unjoined). Orange dashed: our analytic stepping FEA,
+which lands on their digitized dashed curve (orange dots) to $0.1\%$. Blue: this work,
+from the tabulated $W_1$, extending past the end of their figure to the top of the
+tabulated $k'$ grid. Lower panel: percentage difference of both from the stepping FEA.}
+\label{fig:rrpa}
+\end{figure}
+
+\subsection{What the comparison says}
+
+Two numbers matter. First, the RRPA sits only $11$--$15\%$ below the stepping FEA over
+$0.5$--$3\keV$: the true atomic suppression of the weak channel is modest, consistent
+with Ref.~\cite{Hsieh2019} and with the $-28\%$ integrated suppression relative to the
+\emph{unstepped} free-electron model. Second, and this is the substantive result, our
+$W_1$-based calculation agrees with the RRPA to
+
+\begin{center}
+\begin{tabular}{lccccccc}
+\toprule
+$T$ [keV] & 0.3 & 0.5 & 0.8 & 1.5 & 3 & 12 & 25 \\
+ours / RRPA & 1.16 & 1.08 & 1.04 & 1.03 & 1.00 & 1.02 & 1.05 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+i.e.\ to within a few percent from $0.5\keV$ to $25\keV$. Given that the two calculations
+share almost nothing --- a factorized non-relativistic form factor built from
+Roothaan--Hartree--Fock orbitals and hydrogenic Coulomb waves, against a relativistic
+random-phase approximation --- this is a strong mutual validation of both.
+
+Two features deserve comment. The $16\%$ excess below $T\sim300\eV$ sits exactly in the
+region where Ref.~\cite{Chen2016} declines to join its own points, citing convergence
+difficulty near the low-energy edges, so it is not clear which calculation is at fault.
+And above $T\simeq30\keV$, where their figure ends, our curve continues to $140\keV$ and
+falls progressively below the stepping FEA; part of that is genuine atomic physics and
+part is the non-relativistic breakdown discussed in Sec.~\ref{sec:validation}, and the two
+cannot be separated within this formalism. For a comparison against data in that range
+--- the XENONnT electronic-recoil analysis, for instance --- the honest procedure is to
+quote the $W_1$ result and the stepping FEA together and treat their spread as a
+systematic.
+
+\medskip\noindent
+\textit{Caveat on the figures.} The visible jitter on the blue curves above
+$T\sim20\keV$, and the swing of the $n=5$ curve in Fig.~\ref{fig:valid}a, are a numerical
+artifact rather than physics: bilinear interpolation of the sharp $q\simeq k'$ ridge in
+$\Wone$ (which now peaks at $638$ for 5p, against $13$ in the truncated tables) beats
+against the tabulated $k'$ nodes. It puts $\pm5$--$10\%$ noise on the high-$T$ end and
+should be removed --- by a bicubic interpolant, or by evaluating on the table's own $k'$
+rows --- before these numbers are quoted at the $\%$ level above $\sim20\keV$.
+
+\begin{thebibliography}{9}
+\bibitem{Catena2020}
+  R.~Catena, T.~Emken, N.~A.~Spaldin and W.~Tarantino,
+  \emph{Atomic responses to general dark matter-electron interactions},
+  Phys.\ Rev.\ Research \textbf{2} (2020) 033195, \href{https://arxiv.org/abs/1912.08204}{arXiv:1912.08204}.
+  Code: DarkARC / DarkART.
+\bibitem{Dutta2022}
+  B.~Dutta, S.~Ghosh, T.~Li, A.~Thompson and A.~Verma,
+  \emph{Non-standard neutrino interactions in light mediator models at reactor experiments},
+  \href{https://arxiv.org/abs/2209.13566}{arXiv:2209.13566}.
+\bibitem{Hsieh2019}
+  C.-C.~Hsieh \textit{et al.},
+  \emph{Discovery potential of multiton xenon detectors in neutrino electromagnetic properties},
+  Phys.\ Rev.\ D \textbf{100} (2019) 073001, \href{https://arxiv.org/abs/1903.06085}{arXiv:1903.06085}.
+\bibitem{Chen2016}
+  J.-W.~Chen, H.-C.~Chi, C.-P.~Liu and C.-P.~Wu,
+  \emph{Low-energy electronic recoil in xenon detectors by solar neutrinos},
+  Phys.\ Lett.\ B \textbf{774} (2017) 656, \href{https://arxiv.org/abs/1610.04177}{arXiv:1610.04177}.
+\bibitem{Bunge1993}
+  C.~F.~Bunge, J.~A.~Barrientos and A.~V.~Bunge,
+  \emph{Roothaan-Hartree-Fock ground-state atomic wave functions},
+  At.\ Data Nucl.\ Data Tables \textbf{53} (1993) 113.
+\end{thebibliography}
+
+\end{document}
