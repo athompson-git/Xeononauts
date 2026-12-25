@@ -167,7 +167,7 @@ class XeResponse:
         T = np.asarray(T, dtype=float)
         k = sqrt(2 * self.me * np.maximum(T, 0.0))
         out = self.W1_of_k(k, q)
-        return out if np.ndim(T) or np.ndim(q) else float(out)
+        return out if np.ndim(T) or np.ndim(q) else float(out[0])
 
     # ------------------------------------------------------------------ #
     #  Integrals
